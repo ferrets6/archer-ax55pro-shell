@@ -1,0 +1,47 @@
+dev:    size   erasesize  name
+mtd0: 00080000 00020000 "0:SBL1"
+mtd1: 00080000 00020000 "0:MIBIB"
+mtd2: 00040000 00020000 "0:BOOTCONFIG"
+mtd3: 00040000 00020000 "0:BOOTCONFIG1"
+mtd4: 00100000 00020000 "0:QSEE"
+mtd5: 00040000 00020000 "0:DEVCFG"
+mtd6: 00040000 00020000 "0:CDT"
+mtd7: 00080000 00020000 "0:APPSBLENV"
+mtd8: 00140000 00020000 "0:APPSBL"
+mtd9: 00100000 00020000 "0:ART"
+mtd10: 00080000 00020000 "0:TRAINING"
+mtd11: 02a00000 00020000 "rootfs"
+mtd12: 02a00000 00020000 "rootfs_1"
+mtd13: 00840000 00020000 "tp_data"
+mtd14: 00440000 00020000 "radio"
+mtd15: 00080000 00020000 "data"
+mtd16: 0030b924 0001f000 "kernel"
+mtd17: 01f7c000 0001f000 "ubi_rootfs"
+mtd18: 0064c000 0001f000 "tp_data"
+mtd19: 0026c000 0001f000 "radio"
+
+baudrate=115200
+eth1addr=00:11:22:33:44:56
+ethact=eth1
+ethaddr=00:11:22:33:44:55
+fdt_high=0x4A400000
+fdtcontroladdr=4aa04004
+flash_type=11
+ipaddr=192.168.0.1
+machid=8040002
+mtddevname=fs
+mtddevnum=0
+mtdids=nand0=nand0
+mtdparts=mtdparts=nand0:0x2a00000@0x640000(fs),
+partition=nand0,0
+soc_hw_version=20180101
+soc_version_major=1
+soc_version_minor=1
+stderr=serial@78AF000
+stdin=serial@78AF000
+stdout=serial@78AF000
+tp_boot_idx=1
+
+model name	: ARMv7 Processor rev 4 (v7l)
+model name	: ARMv7 Processor rev 4 (v7l)
+Hardware	: Generic DT based system
