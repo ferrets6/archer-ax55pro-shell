@@ -1,0 +1,83 @@
+#!/bin/sh /etc/rc.common
+# Shell root sulla LAN: telnet e/o SSH, impostati da Amministrazione > Remote Shell
+# (sezione remote_shell di /etc/config/administration, controller luci admin/lan_shell). Aggiunto al firmware stock, non è TP-Link.
+#  - telnet: porta 23, utente root, password fissa TP-Link (il loro login ignora /etc/shadow per root)
+#  - SSH: dropbear -L (senza, la dropbear TP-Link rifiuta shell e comandi); chiavi in
+#    /etc/dropbear/authorized_keys; password = hash in config scritto nella riga root di /etc/passwd
+#    (questa dropbear è compilata senza shadow: legge solo /etc/passwd, verificato 2026-12-04)
+# Ascolta solo sull'IP di br-lan: mai sulla WAN.
+
+START=99
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin   # da una sessione SSH arriva solo /usr/bin:/bin
+EXTRA_COMMANDS="run"
+HOSTKEY=/etc/dropbear/lan_host_key
+AUTHKEYS=/etc/dropbear/authorized_keys
+SSH_PID=/var/run/lan_shell_ssh.pid   # fuori da dropbear.*.pid: lo stop di /etc/init.d/dropbear (Tether) non la tocca
+
+lan_ip() {
+	ifconfig br-lan 2>/dev/null | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p'
+}
+
+add_key() {
+	echo "$1" >> $AUTHKEYS
+}
+
+apply() {
+	local ip=$1 telnet ssh port pwauth pwhash hostkey h opt
+	config_load administration
+	config_get telnet remote_shell telnet off
+	config_get ssh remote_shell ssh off
+	config_get port remote_shell ssh_port 22
+	config_get pwauth remote_shell ssh_password off
+	config_get pwhash remote_shell ssh_pwhash ''
+	config_get hostkey remote_shell ssh_hostkey ''
+
+	if [ "$telnet" = on ]; then
+		/usr/sbin/telnetd -p 23 -b "$ip" -l /bin/login && logger -t lan_shell "telnet su $ip:23"
+	fi
+
+	h=x
+	[ "$ssh" = on ] && [ "$pwauth" = on ] && [ -n "$pwhash" ] && h=$pwhash
+	sed -i "s|^root:[^:]*:|root:$h:|" /etc/passwd
+
+	[ "$ssh" = on ] || return 0
+	: > $AUTHKEYS
+	chmod 600 $AUTHKEYS
+	config_list_foreach remote_shell ssh_key add_key
+	if [ -n "$hostkey" ]; then
+		lua - "$hostkey" > $HOSTKEY <<'LUA'
+io.write((require "nixio").bin.b64decode(arg[1]))
+LUA
+	fi
+	# senza host key salvata (config scritta a mano): temporanea, cambia a ogni riavvio
+	[ -s $HOSTKEY ] || dropbearkey -t rsa -s 2048 -f $HOSTKEY >/dev/null 2>&1
+	chmod 600 $HOSTKEY
+	opt=-s
+	[ "$pwauth" = on ] && opt=
+	/usr/sbin/dropbear -L $opt -r $HOSTKEY -p "$ip:$port" -P $SSH_PID && logger -t lan_shell "ssh su $ip:$port"
+}
+
+start() {
+	# staccato con start-stop-daemon -b (nuova sessione): se il restart parte da una sessione SSH,
+	# alla sua chiusura i processi figli verrebbero uccisi, dropbear compresa (provato 2026-12-04)
+	start-stop-daemon -S -b -x /etc/init.d/lan_shell -- run
+}
+
+run() {
+	local i=0 ip
+	while [ $i -lt 90 ]; do
+		ip=$(lan_ip)
+		[ -n "$ip" ] && { apply "$ip"; return 0; }
+		sleep 2
+		i=$((i + 1))
+	done
+	logger -t lan_shell "br-lan senza IP dopo 180s, shell non avviate"
+}
+
+stop() {
+	# -9: avviato dalla web UI, telnetd eredita SIGTERM ignorato (SigIgn) e non lo ripristina
+	killall -9 telnetd 2>/dev/null
+	[ -f $SSH_PID ] && kill "$(cat $SSH_PID)" 2>/dev/null
+	rm -f $SSH_PID $AUTHKEYS $HOSTKEY
+	sed -i 's|^root:[^:]*:|root:x:|' /etc/passwd
+}

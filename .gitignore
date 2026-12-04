@@ -1,0 +1,9 @@
+# firmware, dump, file decifrati/estratti, password: restano solo in locale
+fw/
+*.bin
+*.zip
+*.dec
+# note di lavoro con dati personali (rete di casa, indirizzi, host)
+CLAUDE.md
+.claude/
+__pycache__/
